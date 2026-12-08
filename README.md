@@ -665,6 +665,38 @@ const preset: mock.Preset = {...};
 const logInfo: mock.LogInfo = {...};
 ```
 
+## Upgrading to 0.7.0
+
+Version 0.7.0 requires Node.js 18 or newer and returns an Express
+5.3.0-backed app from `createServer()`. The CommonJS factory API remains
+unchanged:
+
+```javascript
+const mock = require('mock-json-api');
+const mockApi = mock(config);
+const app = mockApi.createServer();
+```
+
+Configured `mockRoute` regex patterns and `:param` routes remain compatible;
+direct route matching continues to use CommonJS `path-to-regexp` 6.3.0.
+Consumer-added routes registered directly on the returned Express app must
+follow Express 5 syntax: migrate legacy Express 4 route strings that use
+unnamed `*`, optional `?`, or regexp characters. The Gridiron-tested pattern
+of mounting custom handlers before `app.use(mockApi.createServer())` remains
+compatible.
+
+Since 0.6.0, this release upgrades Express to 5.3.0 and CORS to 2.8.6,
+raises the Node.js floor to 18, and adds five Express compatibility tests
+(51 tests total). The production audit reports zero vulnerabilities after
+resolving Handlebars 4.7.10 in the lockfile. The full development audit is
+not clean and still reports dev-tooling findings.
+
+`package-lock.json` is not included in npm tarballs. Fresh installs still
+resolve patched Handlebars through `dummy-json@3.0.5` and its
+`handlebars: ^4.7.6` range. Future CLI/bootstrap work remains tracked in
+[issue #17](https://github.com/jeffflater/mock-json-api/issues/17) and is not
+included in 0.7.0.
+
 ## Upgrading to 0.3.0
 
 Version 0.3.0 introduces several improvements while maintaining backward compatibility:
