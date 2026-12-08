@@ -21,7 +21,7 @@
   "author": "Jeff Flater",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "mock-json-api": "file:.."
   }
 }
