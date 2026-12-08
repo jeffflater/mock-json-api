@@ -1,4 +1,5 @@
 const request = require('supertest');
+const express = require('express');
 const mock = require('../mock.js');
 const fs = require('fs');
 const path = require('path');
@@ -118,6 +119,104 @@ describe('mock-json-api', () => {
             expect(res.status).toBe(200);
             const body = JSON.parse(res.text);
             expect(body.name).toBe('Jane');
+        });
+    });
+
+    describe('Express 5 compatibility', () => {
+        it('should preserve the CommonJS factory and createServer API', () => {
+            const packageFactory = require('..');
+            const api = packageFactory({ mockRoutes: [] });
+            const server = api.createServer();
+
+            expect(packageFactory).toBe(mock);
+            expect(typeof api.createServer).toBe('function');
+            expect(typeof server.use).toBe('function');
+            expect(typeof server.listen).toBe('function');
+        });
+
+        it('should expose body, query, and route parameters to generated responses', async () => {
+            const api = mock({
+                mockRoutes: [{
+                    name: 'updateUser',
+                    mockRoute: '/api/users/:id',
+                    method: 'PATCH',
+                    testScope: 'success',
+                    jsonTemplate: (req) => JSON.stringify({
+                        id: req.params.id,
+                        mode: req.query.mode,
+                        name: req.body.name
+                    })
+                }]
+            });
+
+            const res = await request(api.createServer())
+                .patch('/api/users/42?mode=preview')
+                .send({ name: 'Jane' });
+
+            expect(res.status).toBe(200);
+            expect(JSON.parse(res.text)).toEqual({
+                id: '42',
+                mode: 'preview',
+                name: 'Jane'
+            });
+        });
+
+        it('should continue parsing URL-encoded request bodies', async () => {
+            const api = mock({
+                mockRoutes: [{
+                    name: 'submitForm',
+                    mockRoute: '/api/forms',
+                    method: 'POST',
+                    testScope: 'success',
+                    jsonTemplate: (req) => JSON.stringify({ name: req.body.name })
+                }]
+            });
+
+            const res = await request(api.createServer())
+                .post('/api/forms')
+                .type('form')
+                .send({ name: 'Jane' });
+
+            expect(res.status).toBe(200);
+            expect(JSON.parse(res.text)).toEqual({ name: 'Jane' });
+        });
+
+        it('should allow consumer handlers before generated middleware', async () => {
+            const api = mock({
+                mockRoutes: [{
+                    name: 'generatedRoute',
+                    mockRoute: '^/api/ordered$',
+                    method: 'GET',
+                    testScope: 'success',
+                    jsonTemplate: '{ "source": "generated" }'
+                }]
+            });
+            const consumerApp = express();
+            consumerApp.get('/api/ordered', (req, res) => {
+                res.json({ source: 'consumer' });
+            });
+            consumerApp.use(api.createServer());
+
+            const res = await request(consumerApp).get('/api/ordered');
+
+            expect(res.status).toBe(200);
+            expect(res.body).toEqual({ source: 'consumer' });
+        });
+
+        it('should propagate rejected handler promises to Express error middleware', async () => {
+            const api = mock({ mockRoutes: [] });
+            const server = api.createServer();
+            server.get('/api/async-error', async () => {
+                throw new Error('async failure');
+            });
+            server.use((err, req, res, next) => {
+                res.status(503).json({ error: err.message });
+            });
+
+            const res = await request(server).get('/api/async-error');
+
+            expect(res.status).toBe(503);
+            expect(res.body).toEqual({ error: 'async failure' });
         });
     });
 
